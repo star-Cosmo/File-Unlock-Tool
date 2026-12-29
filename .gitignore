@@ -1,0 +1,10 @@
+# Local test documents and generated output
+*.pdf
+*_unlocked*.pdf
+*.log
+*.tmp
+
+# Windows / editor artifacts
+Thumbs.db
+.DS_Store
+.vscode/
