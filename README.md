@@ -66,7 +66,7 @@ File Unlock Tool is a local Windows utility. It uses passwords already known to 
 
 1. 选择 `2`。
 2. 粘贴 `.xlsx` 或 `.xlsm` 文件完整路径并回车。
-3. 输入已知密码。输入时不会显示字符，这是正常现象。
+3. 输入已知密码。输入时会显示 `*` 作为遮挡反馈，不会显示实际密码；按退格键可以删除输入。
 4. 程序自动识别文件打开加密、工作表保护和工作簿结构保护。
 5. 成功后在原文件旁生成 `_unlocked.xlsx` 或 `_unlocked.xlsm`。
 
