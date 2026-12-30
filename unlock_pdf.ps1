@@ -14,6 +14,11 @@ $script:Author = 'star white'
 $script:InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\PDF-Unlock-Tool'
 $script:AppRoot = $PSScriptRoot
 
+param(
+    [switch]$SelfTest,
+    [string]$TestRoot
+)
+
 try {
     $utf8 = New-Object System.Text.UTF8Encoding($false)
     [Console]::OutputEncoding = $utf8
@@ -37,13 +42,17 @@ function Get-FullPathSafe([string]$Path) {
 }
 
 function New-DesktopShortcut {
+    param([string]$DesktopOverride)
     $launcherPath = Join-Path $script:AppRoot 'Start_PDF_Unlock.bat'
     $iconPath = Join-Path $script:AppRoot 'pdf_unlock_key.ico'
     if (-not (Test-Path -LiteralPath $launcherPath -PathType Leaf)) {
         throw '启动文件 Start_PDF_Unlock.bat 不存在，无法创建快捷方式。'
     }
 
-    $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+    $desktop = $DesktopOverride
+    if ([string]::IsNullOrWhiteSpace($desktop)) {
+        $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+    }
     if ([string]::IsNullOrWhiteSpace($desktop) -or -not (Test-Path -LiteralPath $desktop -PathType Container)) {
         throw '无法定位当前用户的桌面文件夹。'
     }
@@ -64,6 +73,14 @@ function New-DesktopShortcut {
 }
 
 function Initialize-Application {
+    param(
+        [switch]$SelfTestMode,
+        [string]$TestRoot,
+        [string]$DesktopOverride
+    )
+    if ($SelfTestMode) {
+        $script:InstallDir = Join-Path $TestRoot 'app'
+    }
     $sourceRoot = Get-FullPathSafe $PSScriptRoot
     $installRoot = Get-FullPathSafe $script:InstallDir
 
@@ -102,10 +119,15 @@ function Initialize-Application {
         Write-Host ''
         Write-Host '首次运行初始化' -ForegroundColor Cyan
         Write-Host '程序已准备好。桌面快捷方式会使用钥匙图标，并指向本机安装目录。'
-        $choice = Read-Host '是否需要在桌面创建快捷方式？(Y/N)'
+        if ($SelfTestMode) {
+            $choice = 'Y'
+        }
+        else {
+            $choice = Read-Host '是否需要在桌面创建快捷方式？(Y/N)'
+        }
         if ($choice -match '^(Y|YES)$') {
             try {
-                $created = New-DesktopShortcut
+                $created = New-DesktopShortcut -DesktopOverride $DesktopOverride
                 Write-Host ('桌面快捷方式已创建：{0}' -f $created) -ForegroundColor Green
             }
             catch {
@@ -325,6 +347,45 @@ function Invoke-UnlockLoop([string]$QpdfPath) {
         $again = Read-Host '是否继续解锁另一个 PDF？(Y/N)'
         if ($again -notmatch '^(Y|YES)$') { break }
         Write-Host ''
+    }
+}
+
+if ($SelfTest) {
+    try {
+        if ([string]::IsNullOrWhiteSpace($TestRoot)) {
+            throw 'SelfTest requires -TestRoot.'
+        }
+        $testRootFull = [System.IO.Path]::GetFullPath($TestRoot)
+        $testDesktop = Join-Path $testRootFull 'desktop'
+        New-Item -ItemType Directory -Path $testDesktop -Force | Out-Null
+        Initialize-Application -SelfTestMode -TestRoot $testRootFull -DesktopOverride $testDesktop
+
+        $expectedFiles = @('Start_PDF_Unlock.bat', 'unlock_pdf.ps1', 'pdf_unlock_key.ico', 'README.md', 'LICENSE', '.first-run-complete')
+        foreach ($expectedFile in $expectedFiles) {
+            $expectedPath = Join-Path $script:AppRoot $expectedFile
+            if (-not (Test-Path -LiteralPath $expectedPath -PathType Leaf)) {
+                throw ("First-run initialization did not create: {0}" -f $expectedFile)
+            }
+        }
+
+        $testLink = Join-Path $testDesktop 'PDF解锁工具.lnk'
+        if (-not (Test-Path -LiteralPath $testLink -PathType Leaf)) {
+            throw 'First-run initialization did not create the desktop shortcut.'
+        }
+        $shell = New-Object -ComObject WScript.Shell
+        $link = $shell.CreateShortcut($testLink)
+        if ($link.Arguments -notlike '*Start_PDF_Unlock.bat*') {
+            throw 'Desktop shortcut does not target the installed launcher.'
+        }
+        if ($link.IconLocation -notlike '*pdf_unlock_key.ico*') {
+            throw 'Desktop shortcut does not reference the key icon.'
+        }
+        Write-Host 'Self-test passed: first-run copy and key-icon desktop shortcut are working.' -ForegroundColor Green
+        exit 0
+    }
+    catch {
+        Write-Host $_.Exception.Message -ForegroundColor Red
+        exit 1
     }
 }
 
