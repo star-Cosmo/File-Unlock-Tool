@@ -39,69 +39,15 @@ jobs:
           if ([string]::IsNullOrWhiteSpace([string]$existing.TargetPath) -or
               [string]::IsNullOrWhiteSpace($currentRelativePath) -or
               $currentRelativePath -notmatch 'Start_File_Unlock\\.bat$') {
-              $interop = @'
-          using System;
-          using System.Runtime.InteropServices;
-          using System.Text;
-          namespace FileUnlockShortcut {
-              [ComImport, Guid("000214F9-0000-0000-C000-000000000046"),
-               InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-              public interface IShellLinkW {
-                  void GetPath(StringBuilder path, int maxPath, IntPtr findData, uint flags);
-                  void GetIDList(out IntPtr itemIdList);
-                  void SetIDList(IntPtr itemIdList);
-                  void GetDescription(StringBuilder name, int maxName);
-                  void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string name);
-                  void GetWorkingDirectory(StringBuilder directory, int maxPath);
-                  void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string directory);
-                  void GetArguments(StringBuilder arguments, int maxPath);
-                  void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string arguments);
-                  void GetHotkey(out short hotkey);
-                  void SetHotkey(short hotkey);
-                  void GetShowCmd(out int showCommand);
-                  void SetShowCmd(int showCommand);
-                  void GetIconLocation(StringBuilder iconPath, int maxPath, out int iconIndex);
-                  void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string iconPath, int iconIndex);
-                  void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string pathRelative, uint reserved);
-                  void Resolve(IntPtr window, uint flags);
-                  void SetPath([MarshalAs(UnmanagedType.LPWStr)] string path);
-              }
-              [ComImport, Guid("0000010B-0000-0000-C000-000000000046"),
-               InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-              public interface IPersistFile {
-                  void GetClassID(out Guid classId);
-                  [PreserveSig] int IsDirty();
-                  void Load([MarshalAs(UnmanagedType.LPWStr)] string fileName, uint mode);
-                  void Save([MarshalAs(UnmanagedType.LPWStr)] string fileName,
-                            [MarshalAs(UnmanagedType.Bool)] bool remember);
-                  void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string fileName);
-                  void GetCurFile(out IntPtr fileName);
-              }
-          }
-          '@
-              Add-Type -TypeDefinition $interop
-              $clsid = [Guid]'00021401-0000-0000-C000-000000000046'
-              $comObject = [Activator]::CreateInstance([Type]::GetTypeFromCLSID($clsid))
-              try {
-                  $unknown = [Runtime.InteropServices.Marshal]::GetIUnknownForObject($comObject)
-                  try {
-                      $nativeLink = [Runtime.InteropServices.Marshal]::GetTypedObjectForIUnknown(
-                          $unknown, [FileUnlockShortcut.IShellLinkW])
-                      $nativeLink.SetPath($expectedTarget)
-                      $nativeLink.SetDescription('File Unlock Tool - star white')
-                      $nativeLink.SetIconLocation('.\\pdf_unlock_key.ico', 0)
-                      $nativeLink.SetRelativePath('.\\Start_File_Unlock.bat', 0)
-                      $persist = [Runtime.InteropServices.Marshal]::GetTypedObjectForIUnknown(
-                          $unknown, [FileUnlockShortcut.IPersistFile])
-                      $persist.Save($linkPath, $true)
-                  }
-                  finally {
-                      [Runtime.InteropServices.Marshal]::Release($unknown) | Out-Null
-                  }
-              }
-              finally {
-                  [Runtime.InteropServices.Marshal]::FinalReleaseComObject($comObject) | Out-Null
-              }
+              $shortcut = $shell.CreateShortcut($linkPath)
+              $shortcut.TargetPath = $expectedTarget
+              # SetRelativePath expects the full path of the .lnk file itself.
+              # WSH persists the target relative to this shortcut location.
+              $shortcut.RelativePath = $linkPath
+              $shortcut.IconLocation = '.\\pdf_unlock_key.ico,0'
+              $shortcut.Description = 'File Unlock Tool - star white'
+              $shortcut.WindowStyle = 1
+              $shortcut.Save()
           }
           $verified = $shell.CreateShortcut($linkPath)
           if ([string]::IsNullOrWhiteSpace([string]$verified.TargetPath)) {
