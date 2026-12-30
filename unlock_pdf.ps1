@@ -9,15 +9,16 @@
   desktop shortcut with a key icon, and offers to install qpdf via WinGet.
 #>
 
+param(
+    [switch]$SelfTest,
+    [string]$TestRoot
+)
+
 $ErrorActionPreference = 'Stop'
 $script:Author = 'star white'
 $script:InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\PDF-Unlock-Tool'
 $script:AppRoot = $PSScriptRoot
 
-param(
-    [switch]$SelfTest,
-    [string]$TestRoot
-)
 
 try {
     $utf8 = New-Object System.Text.UTF8Encoding($false)
