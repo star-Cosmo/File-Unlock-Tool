@@ -58,7 +58,7 @@ function New-DesktopShortcut {
         throw '无法定位当前用户的桌面文件夹。'
     }
 
-    $shortcutPath = Join-Path $desktop 'PDF解锁工具.lnk'
+    $shortcutPath = Join-Path $desktop 'PDF Unlock Tool.lnk'
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut($shortcutPath)
     $shortcut.TargetPath = Join-Path $env:SystemRoot 'System32\cmd.exe'
