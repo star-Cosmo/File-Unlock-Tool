@@ -369,7 +369,7 @@ if ($SelfTest) {
             }
         }
 
-        $testLink = Join-Path $testDesktop 'PDF解锁工具.lnk'
+        $testLink = Join-Path $testDesktop 'PDF Unlock Tool.lnk'
         if (-not (Test-Path -LiteralPath $testLink -PathType Leaf)) {
             throw 'First-run initialization did not create the desktop shortcut.'
         }
