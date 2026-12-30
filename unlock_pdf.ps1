@@ -384,6 +384,17 @@ if ($SelfTest) {
             throw 'Desktop shortcut does not reference the key icon.'
         }
 
+        # A second launch must not repeat first-run prompts or remove the shortcut.
+        $markerFile = Join-Path $script:AppRoot '.first-run-complete'
+        Set-Content -LiteralPath $markerFile -Value 'SELFTEST-MARKER' -Encoding UTF8
+        Initialize-Application -SelfTestMode -TestRoot $testRootFull -DesktopOverride $testDesktop
+        if ((Get-Content -LiteralPath $markerFile -Raw).Trim() -ne 'SELFTEST-MARKER') {
+            throw 'Second launch changed the first-run marker; setup may be repeating.'
+        }
+        if (-not (Test-Path -LiteralPath $testLink -PathType Leaf)) {
+            throw 'Desktop shortcut was not preserved on the second launch.'
+        }
+
         # Verify qpdf discovery/installation and exercise the real decrypt routine.
         $testQpdf = Find-Qpdf
         if (-not $testQpdf) {
