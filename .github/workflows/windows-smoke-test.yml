@@ -140,14 +140,8 @@ jobs:
               Remove-Item -LiteralPath $probe -Recurse -Force
           }
 
-          git add -- 'File Unlock Tool.lnk'
-          git diff --cached --quiet
-          if ($LASTEXITCODE -ne 0) {
-              git config user.name 'github-actions[bot]'
-              git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-              git commit -m 'chore: generate relocatable Windows shortcut'
-              git push origin "HEAD:$env:GITHUB_REF_NAME"
-          }
+          $shortcutBase64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($linkPath))
+          Write-Host "SHORTCUT_BASE64:$shortcutBase64"
 
       - name: Validate PowerShell bootstrap
         shell: powershell
