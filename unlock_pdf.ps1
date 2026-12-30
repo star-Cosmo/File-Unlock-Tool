@@ -381,7 +381,64 @@ if ($SelfTest) {
         if ($link.IconLocation -notlike '*pdf_unlock_key.ico*') {
             throw 'Desktop shortcut does not reference the key icon.'
         }
-        Write-Host 'Self-test passed: first-run copy and key-icon desktop shortcut are working.' -ForegroundColor Green
+
+        # Verify qpdf discovery/installation and exercise the real decrypt routine.
+        $testQpdf = Find-Qpdf
+        if (-not $testQpdf) {
+            $testQpdf = Install-Qpdf
+        }
+        if (-not $testQpdf) {
+            throw 'Self-test could not find or install qpdf.'
+        }
+
+        $plainPdf = Join-Path $testRootFull 'sample-source.pdf'
+        $encryptedPdf = Join-Path $testRootFull 'sample-encrypted.pdf'
+        $unlockedPdf = Get-OutputPath $encryptedPdf
+
+        # Generate a minimal one-page PDF with correct xref offsets.
+        $ascii = [System.Text.Encoding]::ASCII
+        $newline = [string][char]10
+        $builder = New-Object System.Text.StringBuilder
+        [void]$builder.Append("%PDF-1.4" + $newline)
+        $objects = @(
+            ("1 0 obj" + $newline + "<< /Type /Catalog /Pages 2 0 R >>" + $newline + "endobj" + $newline),
+            ("2 0 obj" + $newline + "<< /Type /Pages /Kids [3 0 R] /Count 1 >>" + $newline + "endobj" + $newline),
+            ("3 0 obj" + $newline + "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] >>" + $newline + "endobj" + $newline)
+        )
+        $offsets = New-Object System.Collections.Generic.List[int]
+        foreach ($objectText in $objects) {
+            $offsets.Add($ascii.GetByteCount($builder.ToString()))
+            [void]$builder.Append($objectText)
+        }
+        $xrefOffset = $ascii.GetByteCount($builder.ToString())
+        [void]$builder.Append(("xref" + $newline + "0 4" + $newline + "0000000000 65535 f " + $newline))
+        foreach ($offset in $offsets) {
+            [void]$builder.Append(("{0:D10} 00000 n " -f $offset) + $newline)
+        }
+        [void]$builder.Append(("trailer" + $newline + "<< /Size 4 /Root 1 0 R >>" + $newline + "startxref" + $newline + $xrefOffset + $newline + "%%EOF" + $newline))
+        [System.IO.File]::WriteAllBytes($plainPdf, $ascii.GetBytes($builder.ToString()))
+
+        & $testQpdf --encrypt 'test-user-password' 'test-owner-password' 256 -- $plainPdf $encryptedPdf
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $encryptedPdf -PathType Leaf)) {
+            throw 'Self-test could not create the encrypted sample PDF.'
+        }
+
+        $decryptCode = Invoke-Qpdf -QpdfPath $testQpdf -InputPath $encryptedPdf -OutputPath $unlockedPdf -Password 'test-user-password'
+        if (($decryptCode -ne 0 -and $decryptCode -ne 3) -or -not (Test-Path -LiteralPath $unlockedPdf -PathType Leaf)) {
+            throw ("The qpdf decrypt integration test failed. Exit code: {0}" -f $decryptCode)
+        }
+
+        & $testQpdf --check $unlockedPdf
+        if ($LASTEXITCODE -ne 0) {
+            throw 'The unlocked sample PDF did not pass qpdf --check.'
+        }
+
+        $collisionOutput = Get-OutputPath $encryptedPdf
+        if ($collisionOutput -notlike '*_unlocked_2.pdf') {
+            throw 'The output-name collision test did not select the numbered suffix.'
+        }
+
+        Write-Host 'Self-test passed: first-run setup, key-icon shortcut, qpdf setup, PDF encryption/decryption, and output naming.' -ForegroundColor Green
         exit 0
     }
     catch {
