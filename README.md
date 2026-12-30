@@ -19,7 +19,7 @@ A lightweight Windows utility that creates an unlocked copy of a PDF when you al
 
 - **双击启动：** 解压项目后，双击 Start_PDF_Unlock.bat，不需要手动输入命令。
 - **首次初始化：** 第一次运行时，程序会把自身复制到 %LOCALAPPDATA%\Programs\PDF-Unlock-Tool。快捷方式指向这个稳定目录，不依赖 Downloads 或临时解压目录。
-- **钥匙图标快捷方式：** 首次运行时询问是否在桌面创建“PDF解锁工具”快捷方式；输入 Y 后使用项目自带的 pdf_unlock_key.ico。
+- **钥匙图标快捷方式：** 首次运行时询问是否在桌面创建“PDF Unlock Tool”桌面快捷方式；输入 Y 后使用项目自带的 pdf_unlock_key.ico。
 - **自动检测 / 安装 qpdf：** 已安装则直接使用；未安装时可选择通过 WinGet 安装 QPDF.QPDF。
 - **支持中文路径：** 支持空格、中文字符，以及从资源管理器复制的带双引号路径。
 - **密码隐藏输入：** 输入密码时窗口不显示字符。
@@ -40,7 +40,7 @@ A lightweight Windows utility that creates an unlocked copy of a PDF when you al
 
 **初始化之后：**
 
-- 创建了快捷方式：以后双击桌面上的 **PDF解锁工具**（钥匙图标）即可运行。
+- 创建了快捷方式：以后双击桌面上的 **PDF Unlock Tool**（钥匙图标）即可运行。
 - 没有创建快捷方式：打开 %LOCALAPPDATA%\Programs\PDF-Unlock-Tool，双击其中的 Start_PDF_Unlock.bat。
 - 确认本地程序目录已生成后，可以删除最初下载的 ZIP 和解压目录；若要更新程序，请保留或重新下载新版 ZIP。
 
