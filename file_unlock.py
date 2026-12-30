@@ -175,6 +175,20 @@ def inspect_ooxml(archive: zipfile.ZipFile, password: str) -> tuple[list[str], d
         descriptions.append(f'工作表保护（{member}）')
     return descriptions, modified
 
+def remaining_protections(archive: zipfile.ZipFile) -> list[str]:
+    """Check active flags without requiring a password, for output validation."""
+    remaining = []
+    book = ET.fromstring(archive.read('xl/workbook.xml'))
+    node = next((n for n in book.iter() if n.tag.rsplit('}',1)[-1] == 'workbookProtection'), None)
+    if node is not None and active(node, ('lockStructure','lockWindows','lockRevision')):
+        remaining.append('workbookProtection')
+    for member in archive.namelist():
+        if re.fullmatch(r'xl/(?:worksheets|chartsheets)/[^/]+\.xml', member, re.I):
+            root = ET.fromstring(archive.read(member))
+            if any(n.tag.rsplit('}',1)[-1] == 'sheetProtection' and active(n, ('sheet','objects','scenarios')) for n in list(root)):
+                remaining.append(member)
+    return remaining
+
 def decrypt_excel_stream(source: Path, password: str) -> tuple[io.BytesIO | None, bool]:
     with source.open('rb') as f:
         sig = f.read(8)
@@ -234,7 +248,7 @@ def unlock_excel(source: Path, password: str) -> tuple[Path | None, list[str]]:
             target = output_path(source)
             write_archive(archive, target, modified)
             with zipfile.ZipFile(target) as check:
-                remaining, _ = inspect_ooxml(check, '')
+                remaining = remaining_protections(check)
                 if remaining:
                     target.unlink(missing_ok=True)
                     raise UnlockError('输出文件仍检测到保护标记，已删除不完整输出。')
