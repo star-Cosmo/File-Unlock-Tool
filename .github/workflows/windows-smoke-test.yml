@@ -99,6 +99,9 @@ jobs:
                       [Runtime.InteropServices.Marshal]::Release($unknown) | Out-Null
                   }
               }
+              finally {
+                  [Runtime.InteropServices.Marshal]::FinalReleaseComObject($comObject) | Out-Null
+              }
           }
           $verified = $shell.CreateShortcut($linkPath)
           if ([string]::IsNullOrWhiteSpace([string]$verified.TargetPath)) {
