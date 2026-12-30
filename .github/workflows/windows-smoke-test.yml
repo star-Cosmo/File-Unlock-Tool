@@ -5,6 +5,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   test:
     runs-on: windows-latest
@@ -22,6 +25,43 @@ jobs:
 
       - name: Run Python unit tests
         run: python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Generate or repair the packaged relative shortcut
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          $linkPath = Join-Path $root 'File Unlock Tool.lnk'
+          $expectedTarget = [IO.Path]::GetFullPath((Join-Path $root 'Start_File_Unlock.bat'))
+          $shell = New-Object -ComObject WScript.Shell
+          $existing = $shell.CreateShortcut($linkPath)
+          if ([string]::IsNullOrWhiteSpace([string]$existing.TargetPath)) {
+              $shortcut = $shell.CreateShortcut($linkPath)
+              $shortcut.TargetPath = $expectedTarget
+              $shortcut.RelativePath = $root
+              $shortcut.IconLocation = '.\\pdf_unlock_key.ico,0'
+              $shortcut.Description = 'File Unlock Tool - star white'
+              $shortcut.WindowStyle = 1
+              $shortcut.Save()
+          }
+          $verified = $shell.CreateShortcut($linkPath)
+          if ([string]::IsNullOrWhiteSpace([string]$verified.TargetPath)) {
+              throw 'Windows could not read the packaged shortcut target.'
+          }
+          if ([IO.Path]::GetFullPath($verified.TargetPath) -ine $expectedTarget) {
+              throw "Packaged shortcut target mismatch: $($verified.TargetPath)"
+          }
+          Write-Host "Shortcut target: $($verified.TargetPath)"
+          Write-Host "Shortcut relative path: $($verified.RelativePath)"
+          Write-Host "Shortcut icon: $($verified.IconLocation)"
+          git add -- 'File Unlock Tool.lnk'
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+              git config user.name 'github-actions[bot]'
+              git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+              git commit -m 'chore: generate valid relocatable Windows shortcut'
+              git push origin "HEAD:$env:GITHUB_REF_NAME"
+          }
 
       - name: Validate PowerShell bootstrap
         shell: powershell
