@@ -291,9 +291,6 @@ def password_prompt() -> str:
             if char.isprintable():
                 chars.append(char)
                 print('*', end='', flush=True)
-    if not value if 'value' in locals() else False:
-        raise UnlockError('密码不能为空。')
-    if 'value' not in locals():
         value = ''.join(chars)
     if not value:
         raise UnlockError('密码不能为空。')
