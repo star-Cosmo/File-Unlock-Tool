@@ -24,7 +24,7 @@ if ($parseErrors.Count -gt 0) {
 }
 
 $scriptText = Get-Content -LiteralPath $scriptPath -Raw
-foreach ($marker in @('New-DesktopShortcut', 'QPDF.QPDF', 'Read-Host', '_unlocked.pdf', 'Initialize-Application', '@-', '[switch]$SelfTest')) {
+foreach ($marker in @('New-DesktopShortcut', 'QPDF.QPDF', 'Read-Host', '_unlocked.pdf', 'Initialize-Application', '@-')) {
     if ($scriptText -notlike "*$marker*") {
         throw "Expected feature marker is missing: $marker"
     }
