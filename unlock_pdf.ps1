@@ -1,16 +1,18 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 .SYNOPSIS
   Interactive PDF unlock helper for Windows.
 .AUTHOR
   star white
 .DESCRIPTION
-  Detects or installs qpdf through WinGet, then creates an unlocked copy
-  using a password supplied by the user. The source PDF is not modified.
+  First-run setup copies the tool to LocalAppData, optionally creates a
+  desktop shortcut with a key icon, and offers to install qpdf via WinGet.
 #>
 
 $ErrorActionPreference = 'Stop'
 $script:Author = 'star white'
+$script:InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\PDF-Unlock-Tool'
+$script:AppRoot = $PSScriptRoot
 
 try {
     $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -22,12 +24,108 @@ try {
 function Show-Banner {
     Clear-Host
     try { $Host.UI.RawUI.WindowTitle = 'PDF Unlock Tool - star white' } catch {}
-    Write-Host '====================================================' -ForegroundColor Cyan
-    Write-Host '                  PDF 解锁工具' -ForegroundColor Cyan
-    Write-Host '====================================================' -ForegroundColor Cyan
-    Write-Host ('作者：{0}' -f $script:Author) -ForegroundColor DarkCyan
-    Write-Host '本工具使用已知密码生成解锁副本，不会修改原始 PDF。'
+    Write-Host '============================================================' -ForegroundColor Cyan
+    Write-Host '                    PDF 解锁工具' -ForegroundColor Cyan
+    Write-Host '============================================================' -ForegroundColor Cyan
+    Write-Host ('作者：{0}    版本：v1.1.0' -f $script:Author) -ForegroundColor DarkCyan
+    Write-Host '使用你已知的密码生成解锁副本；原始 PDF 不会被覆盖。' -ForegroundColor Gray
     Write-Host ''
+}
+
+function Get-FullPathSafe([string]$Path) {
+    return [System.IO.Path]::GetFullPath($Path).TrimEnd('\')
+}
+
+function New-DesktopShortcut {
+    $launcherPath = Join-Path $script:AppRoot 'Start_PDF_Unlock.bat'
+    $iconPath = Join-Path $script:AppRoot 'pdf_unlock_key.ico'
+    if (-not (Test-Path -LiteralPath $launcherPath -PathType Leaf)) {
+        throw '启动文件 Start_PDF_Unlock.bat 不存在，无法创建快捷方式。'
+    }
+
+    $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+    if ([string]::IsNullOrWhiteSpace($desktop) -or -not (Test-Path -LiteralPath $desktop -PathType Container)) {
+        throw '无法定位当前用户的桌面文件夹。'
+    }
+
+    $shortcutPath = Join-Path $desktop 'PDF解锁工具.lnk'
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $shell.CreateShortcut($shortcutPath)
+    $shortcut.TargetPath = Join-Path $env:SystemRoot 'System32\cmd.exe'
+    $shortcut.Arguments = '/c ""' + $launcherPath + '""'
+    $shortcut.WorkingDirectory = $script:AppRoot
+    $shortcut.Description = 'PDF Unlock Tool - by star white'
+    $shortcut.WindowStyle = 1
+    if (Test-Path -LiteralPath $iconPath -PathType Leaf) {
+        $shortcut.IconLocation = $iconPath + ',0'
+    }
+    $shortcut.Save()
+    return $shortcutPath
+}
+
+function Initialize-Application {
+    $sourceRoot = Get-FullPathSafe $PSScriptRoot
+    $installRoot = Get-FullPathSafe $script:InstallDir
+
+    # A first launch from an extracted ZIP installs a stable per-user copy.
+    if ($sourceRoot -ine $installRoot) {
+        try {
+            New-Item -ItemType Directory -Path $installRoot -Force | Out-Null
+            $filesToCopy = @(
+                'Start_PDF_Unlock.bat',
+                'unlock_pdf.ps1',
+                'pdf_unlock_key.ico',
+                'README.md',
+                'LICENSE'
+            )
+            foreach ($fileName in $filesToCopy) {
+                $sourceFile = Join-Path $sourceRoot $fileName
+                if (Test-Path -LiteralPath $sourceFile -PathType Leaf) {
+                    Copy-Item -LiteralPath $sourceFile -Destination (Join-Path $installRoot $fileName) -Force
+                }
+            }
+            $script:AppRoot = $installRoot
+            Write-Host ('程序已初始化到：{0}' -f $script:AppRoot) -ForegroundColor Green
+        }
+        catch {
+            Write-Host '无法复制到用户程序目录，将从当前解压目录运行。' -ForegroundColor Yellow
+            Write-Host $_.Exception.Message -ForegroundColor Yellow
+            $script:AppRoot = $sourceRoot
+        }
+    }
+    else {
+        $script:AppRoot = $installRoot
+    }
+
+    $markerPath = Join-Path $script:AppRoot '.first-run-complete'
+    if (-not (Test-Path -LiteralPath $markerPath -PathType Leaf)) {
+        Write-Host ''
+        Write-Host '首次运行初始化' -ForegroundColor Cyan
+        Write-Host '程序已准备好。桌面快捷方式会使用钥匙图标，并指向本机安装目录。'
+        $choice = Read-Host '是否需要在桌面创建快捷方式？(Y/N)'
+        if ($choice -match '^(Y|YES)$') {
+            try {
+                $created = New-DesktopShortcut
+                Write-Host ('桌面快捷方式已创建：{0}' -f $created) -ForegroundColor Green
+            }
+            catch {
+                Write-Host '快捷方式创建失败，但程序仍可正常使用。' -ForegroundColor Yellow
+                Write-Host $_.Exception.Message -ForegroundColor Yellow
+                Write-Host ('你可以手动打开程序目录：{0}' -f $script:AppRoot) -ForegroundColor Yellow
+            }
+        }
+        else {
+            Write-Host '已跳过桌面快捷方式。以后仍可双击程序目录中的启动文件运行。' -ForegroundColor Gray
+        }
+
+        try {
+            Set-Content -LiteralPath $markerPath -Value ('Initialized: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')) -Encoding UTF8
+        }
+        catch {
+            Write-Host '无法写入初始化标记；下次启动时可能再次询问快捷方式。' -ForegroundColor Yellow
+        }
+        Write-Host ''
+    }
 }
 
 function Find-Qpdf {
@@ -40,8 +138,12 @@ function Find-Qpdf {
 
     $candidates = @()
     if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles 'qpdf\bin\qpdf.exe') }
-    if (${env:ProgramFiles(x86)}) { $candidates += (Join-Path ${env:ProgramFiles(x86)} 'qpdf\bin\qpdf.exe') }
-    if ($env:LOCALAPPDATA) { $candidates += (Join-Path $env:LOCALAPPDATA 'Programs\qpdf\bin\qpdf.exe') }
+    $programFilesX86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+    if ($programFilesX86) { $candidates += (Join-Path $programFilesX86 'qpdf\bin\qpdf.exe') }
+    if ($env:LOCALAPPDATA) {
+        $candidates += (Join-Path $env:LOCALAPPDATA 'Programs\qpdf\bin\qpdf.exe')
+        $candidates += (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\qpdf.exe')
+    }
 
     foreach ($candidate in $candidates) {
         if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
@@ -55,12 +157,12 @@ function Install-Qpdf {
         Select-Object -First 1
     if (-not $winget) {
         Write-Host '没有检测到 WinGet，无法自动安装 qpdf。' -ForegroundColor Yellow
-        Write-Host '请安装 Microsoft Store 中的“应用安装程序”，或访问：'
+        Write-Host '请先通过 Microsoft Store 安装“应用安装程序”，或访问：'
         Write-Host 'https://github.com/qpdf/qpdf/releases/latest' -ForegroundColor Cyan
         return $null
     }
 
-    Write-Host '正在通过 WinGet 安装 qpdf，请稍候……' -ForegroundColor Cyan
+    Write-Host '正在通过 WinGet 安装 qpdf。安装器可能需要联网或显示确认窗口……' -ForegroundColor Cyan
     & $winget.Source install --exact --id QPDF.QPDF --accept-package-agreements --accept-source-agreements
     $code = $LASTEXITCODE
     if ($code -ne 0) {
@@ -76,7 +178,8 @@ function Install-Qpdf {
 
 function Read-PdfPath {
     while ($true) {
-        $value = Read-Host '请粘贴 PDF 文件完整路径，然后按回车'
+        $value = Read-Host '请粘贴 PDF 文件完整路径，然后按回车（输入 Q 可退出）'
+        if ($value -match '^(Q|QUIT)$') { return $null }
         if ([string]::IsNullOrWhiteSpace($value)) {
             Write-Host '路径不能为空，请重新输入。' -ForegroundColor Yellow
             continue
@@ -100,13 +203,13 @@ function Read-PdfPath {
 }
 
 function Get-OutputPath([string]$InputPath) {
-    $dir = [IO.Path]::GetDirectoryName($InputPath)
+    $directory = [IO.Path]::GetDirectoryName($InputPath)
     $name = [IO.Path]::GetFileNameWithoutExtension($InputPath)
-    $target = Join-Path $dir ($name + '_unlocked.pdf')
-    $i = 2
+    $target = Join-Path $directory ($name + '_unlocked.pdf')
+    $index = 2
     while (Test-Path -LiteralPath $target) {
-        $target = Join-Path $dir ($name + "_unlocked_$i.pdf")
-        $i++
+        $target = Join-Path $directory ($name + "_unlocked_$index.pdf")
+        $index++
     }
     return $target
 }
@@ -119,25 +222,27 @@ function Invoke-Qpdf {
         [string]$Password
     )
 
-    $info = New-Object System.Diagnostics.ProcessStartInfo
-    $info.FileName = $QpdfPath
-    $info.Arguments = '@-'
-    $info.UseShellExecute = $false
-    $info.RedirectStandardInput = $true
-    $info.CreateNoWindow = $false
+    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $startInfo.FileName = $QpdfPath
+    $startInfo.Arguments = '@-'
+    $startInfo.UseShellExecute = $false
+    $startInfo.RedirectStandardInput = $true
+    $startInfo.CreateNoWindow = $false
 
     $process = New-Object System.Diagnostics.Process
-    $process.StartInfo = $info
+    $process.StartInfo = $startInfo
     $started = $false
+    $payload = $null
     $bytes = $null
     try {
         if (-not $process.Start()) { throw '无法启动 qpdf.exe。' }
         $started = $true
 
-        # qpdf @- reads one complete command-line argument per line.
-        # This keeps passwords out of the process command line and shell history.
-        $args = @($InputPath, ('--password=' + $Password), '--decrypt', $OutputPath)
-        $payload = [string]::Join("`n", $args) + "`n"
+        # qpdf @- reads one argument per line from stdin. This avoids putting
+        # the password directly in the process command line or shell history.
+        $arguments = @($InputPath, ('--password=' + $Password), '--decrypt', $OutputPath)
+        $newline = [string][char]10
+        $payload = [string]::Join($newline, $arguments) + $newline
         $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($payload)
         $process.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
         $process.StandardInput.BaseStream.Flush()
@@ -152,79 +257,104 @@ function Invoke-Qpdf {
         $process.Dispose()
         $payload = $null
         $bytes = $null
-        $args = $null
+        $arguments = $null
+    }
+}
+
+function Invoke-UnlockLoop([string]$QpdfPath) {
+    while ($true) {
+        $inputPath = Read-PdfPath
+        if ($null -eq $inputPath) { break }
+        $outputPath = Get-OutputPath $inputPath
+
+        Write-Host ''
+        Write-Host '请输入 PDF 打开密码，然后按回车。输入时不会显示字符。' -ForegroundColor Cyan
+        $securePassword = Read-Host -Prompt '密码' -AsSecureString
+        if ($securePassword.Length -eq 0) {
+            $securePassword.Dispose()
+            Write-Host '密码不能为空。' -ForegroundColor Yellow
+            continue
+        }
+
+        $bstr = [IntPtr]::Zero
+        $plainPassword = $null
+        try {
+            $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
+            $plainPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+        }
+        finally {
+            if ($bstr -ne [IntPtr]::Zero) {
+                [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+            }
+            $securePassword.Dispose()
+        }
+
+        try {
+            Write-Host '正在解锁，请稍候……' -ForegroundColor Cyan
+            $exitCode = Invoke-Qpdf -QpdfPath $QpdfPath -InputPath $inputPath -OutputPath $outputPath -Password $plainPassword
+            $validOutput = (Test-Path -LiteralPath $outputPath -PathType Leaf)
+            if ($validOutput) { $validOutput = ((Get-Item -LiteralPath $outputPath).Length -gt 0) }
+
+            if (($exitCode -eq 0 -or $exitCode -eq 3) -and $validOutput) {
+                Write-Host ''
+                Write-Host '解锁完成！' -ForegroundColor Green
+                if ($exitCode -eq 3) {
+                    Write-Host 'qpdf 报告了警告，但已生成文件；请打开新 PDF 检查内容。' -ForegroundColor Yellow
+                }
+                Write-Host ('新文件位置：{0}' -f $outputPath) -ForegroundColor Green
+                Write-Host '原始 PDF 已保留，没有被覆盖。' -ForegroundColor Green
+            }
+            else {
+                if (Test-Path -LiteralPath $outputPath -PathType Leaf) {
+                    Remove-Item -LiteralPath $outputPath -Force -ErrorAction SilentlyContinue
+                }
+                Write-Host ("解锁失败，qpdf 退出代码：{0}。请检查密码、文件是否损坏或文件权限。" -f $exitCode) -ForegroundColor Red
+            }
+        }
+        catch {
+            if (Test-Path -LiteralPath $outputPath -PathType Leaf) {
+                Remove-Item -LiteralPath $outputPath -Force -ErrorAction SilentlyContinue
+            }
+            Write-Host ('处理失败：{0}' -f $_.Exception.Message) -ForegroundColor Red
+        }
+        finally {
+            $plainPassword = $null
+        }
+
+        Write-Host ''
+        $again = Read-Host '是否继续解锁另一个 PDF？(Y/N)'
+        if ($again -notmatch '^(Y|YES)$') { break }
+        Write-Host ''
     }
 }
 
 try {
     Show-Banner
+    Initialize-Application
     $qpdf = Find-Qpdf
     if (-not $qpdf) {
-        Write-Host '未检测到 qpdf。' -ForegroundColor Yellow
-        $choice = Read-Host '是否现在通过 WinGet 自动安装 qpdf？(Y/N)'
+        Write-Host '尚未检测到 qpdf（PDF 解锁引擎）。' -ForegroundColor Yellow
+        $choice = Read-Host '是否现在自动安装 qpdf？(Y/N)'
         if ($choice -match '^(Y|YES)$') {
             $qpdf = Install-Qpdf
-        } else {
-            Write-Host '已取消。安装 qpdf 后可重新运行本工具。' -ForegroundColor Yellow
+        }
+        else {
+            Write-Host '已跳过安装。下次可重新运行本工具，或按 README 手动安装 qpdf。' -ForegroundColor Yellow
             exit 0
         }
     }
-    if (-not $qpdf) { throw '未能找到 qpdf.exe。请查看 README.md 中的手动安装说明。' }
+    if (-not $qpdf) { throw '仍未找到 qpdf.exe。请检查 WinGet 安装结果，或参考 README 手动安装。' }
 
     Write-Host ("已找到 qpdf：{0}" -f $qpdf) -ForegroundColor Green
     & $qpdf --version
     if ($LASTEXITCODE -ne 0) { throw 'qpdf 版本检查失败。' }
-
-    $inputPath = Read-PdfPath
-    $outputPath = Get-OutputPath $inputPath
-
     Write-Host ''
-    Write-Host '请输入 PDF 打开密码，然后按回车。' -ForegroundColor Cyan
-    Write-Host '输入时不会显示字符，这是正常现象。' -ForegroundColor Yellow
-    $secure = Read-Host -Prompt '密码' -AsSecureString
-    if ($secure.Length -eq 0) {
-        $secure.Dispose()
-        throw '密码不能为空。'
-    }
-
-    $bstr = [IntPtr]::Zero
-    $password = $null
-    try {
-        $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-        $password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
-    }
-    finally {
-        if ($bstr -ne [IntPtr]::Zero) {
-            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
-        }
-        $secure.Dispose()
-    }
-
-    Write-Host '正在解锁，请稍候……' -ForegroundColor Cyan
-    $exitCode = Invoke-Qpdf -QpdfPath $qpdf -InputPath $inputPath -OutputPath $outputPath -Password $password
-    $password = $null
-
-    $valid = (Test-Path -LiteralPath $outputPath -PathType Leaf)
-    if ($valid) { $valid = ((Get-Item -LiteralPath $outputPath).Length -gt 0) }
-
-    if (($exitCode -eq 0 -or $exitCode -eq 3) -and $valid) {
-        Write-Host ''
-        Write-Host '解锁完成！' -ForegroundColor Green
-        if ($exitCode -eq 3) {
-            Write-Host 'qpdf 报告警告，请检查生成的 PDF。' -ForegroundColor Yellow
-        }
-        Write-Host ("新文件位置：{0}" -f $outputPath) -ForegroundColor Green
-        Write-Host '原始 PDF 已保留，没有被覆盖。' -ForegroundColor Green
-        exit 0
-    }
-
-    if (Test-Path -LiteralPath $outputPath -PathType Leaf) {
-        Remove-Item -LiteralPath $outputPath -Force -ErrorAction SilentlyContinue
-    }
-    throw ("解锁失败，qpdf 退出代码：{0}。请检查密码和 PDF 文件。" -f $exitCode)
+    Write-Host '提示：可以直接从资源管理器复制 PDF 文件路径并粘贴到窗口。' -ForegroundColor Gray
+    Invoke-UnlockLoop -QpdfPath $qpdf
+    Write-Host ''
+    Write-Host '感谢使用 PDF 解锁工具！' -ForegroundColor Cyan
 }
 catch {
-    $password = $null
     Write-Host ''
     Write-Host '运行过程中发生错误：' -ForegroundColor Red
     Write-Host $_.Exception.Message -ForegroundColor Red
