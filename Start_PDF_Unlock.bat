@@ -1,34 +1,15 @@
 @echo off
 setlocal
-chcp 65001 >nul
-title PDF Unlock Tool - star white
-
-rem Author: star white
-rem Keep this launcher, unlock_pdf.ps1, and pdf_unlock_key.ico together.
-
-set "PS_EXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
-set "SCRIPT=%~dp0unlock_pdf.ps1"
-
-if not exist "%PS_EXE%" (
-    echo [ERROR] Windows PowerShell 5.1 was not found.
-    goto END
+set "NEW_LAUNCHER=%LOCALAPPDATA%\Programs\File-Unlock-Tool\Start_File_Unlock.bat"
+if exist "%NEW_LAUNCHER%" (
+    call "%NEW_LAUNCHER%"
+    exit /b %ERRORLEVEL%
 )
-
-if not exist "%SCRIPT%" (
-    echo [ERROR] Cannot find unlock_pdf.ps1.
-    echo Please extract the complete ZIP package before running this file.
-    goto END
+if exist "%~dp0Start_File_Unlock.bat" (
+    call "%~dp0Start_File_Unlock.bat"
+    exit /b %ERRORLEVEL%
 )
-
-"%PS_EXE%" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%"
-set "RESULT=%ERRORLEVEL%"
-if not "%RESULT%"=="0" (
-    echo.
-    echo [INFO] The tool exited with code %RESULT%.
-)
-
-:END
-echo.
-echo Press any key to close this window.
-pause >nul
+echo File Unlock Tool has not been installed yet.
+echo Please extract the latest package and run Start_File_Unlock.bat.
+pause
 endlocal

@@ -1,13 +1,24 @@
-# Local PDFs and generated output
+# User data and generated outputs
 *.pdf
-*_unlocked*.pdf
+*.xlsx
+*.xlsm
+*.xls
+*.xlsb
+*_unlocked*
+*处理报告*.txt
 *.log
 *.tmp
 
-# First-run marker is created in the user's local application directory
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# First-run marker / local runtime
 .first-run-complete
 
-# Windows / editor artifacts
+# Windows / editor
 Thumbs.db
 .DS_Store
 .vscode/
