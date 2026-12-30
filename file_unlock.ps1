@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 $script:InstallRoot = Join-Path $env:LOCALAPPDATA 'Programs\File-Unlock-Tool'
 $script:AppRoot = $PSScriptRoot
 $script:Required = @(
+    'File Unlock Tool.lnk',
     'Start_File_Unlock.bat',
     'Start_PDF_Unlock.bat',
     'file_unlock.ps1',
