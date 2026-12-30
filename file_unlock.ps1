@@ -64,7 +64,8 @@ function Find-WinGet {
     if (Test-Path -LiteralPath $candidate) { return $candidate }
     return $null
 }
-function Install-Package([string]$Id,[string]$Name) {
+function Install-Package {
+    param([string]$Id,[string]$Name)
     $winget = Find-WinGet
     if (-not $winget) { Write-Host '未找到 WinGet。请在 Microsoft Store 安装/更新“应用安装程序”。' -ForegroundColor Yellow; return $false }
     Write-Host "正在安装 $Name，请保持网络连接……" -ForegroundColor Cyan
