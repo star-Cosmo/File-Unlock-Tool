@@ -83,16 +83,21 @@ jobs:
               $clsid = [Guid]'00021401-0000-0000-C000-000000000046'
               $comObject = [Activator]::CreateInstance([Type]::GetTypeFromCLSID($clsid))
               try {
-                  $nativeLink = [FileUnlockShortcut.IShellLinkW]$comObject
-                  $nativeLink.SetPath($expectedTarget)
-                  $nativeLink.SetDescription('File Unlock Tool - star white')
-                  $nativeLink.SetIconLocation('.\\pdf_unlock_key.ico', 0)
-                  $nativeLink.SetRelativePath('.\\Start_File_Unlock.bat', 0)
-                  $persist = [FileUnlockShortcut.IPersistFile]$comObject
-                  $persist.Save($linkPath, $true)
-              }
-              finally {
-                  [Runtime.InteropServices.Marshal]::FinalReleaseComObject($comObject) | Out-Null
+                  $unknown = [Runtime.InteropServices.Marshal]::GetIUnknownForObject($comObject)
+                  try {
+                      $nativeLink = [Runtime.InteropServices.Marshal]::GetTypedObjectForIUnknown(
+                          $unknown, [FileUnlockShortcut.IShellLinkW])
+                      $nativeLink.SetPath($expectedTarget)
+                      $nativeLink.SetDescription('File Unlock Tool - star white')
+                      $nativeLink.SetIconLocation('.\\pdf_unlock_key.ico', 0)
+                      $nativeLink.SetRelativePath('.\\Start_File_Unlock.bat', 0)
+                      $persist = [Runtime.InteropServices.Marshal]::GetTypedObjectForIUnknown(
+                          $unknown, [FileUnlockShortcut.IPersistFile])
+                      $persist.Save($linkPath, $true)
+                  }
+                  finally {
+                      [Runtime.InteropServices.Marshal]::Release($unknown) | Out-Null
+                  }
               }
           }
           $verified = $shell.CreateShortcut($linkPath)
