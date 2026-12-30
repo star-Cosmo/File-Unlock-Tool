@@ -405,7 +405,7 @@ if ($SelfTest) {
         $objects = @(
             ("1 0 obj" + $newline + "<< /Type /Catalog /Pages 2 0 R >>" + $newline + "endobj" + $newline),
             ("2 0 obj" + $newline + "<< /Type /Pages /Kids [3 0 R] /Count 1 >>" + $newline + "endobj" + $newline),
-            ("3 0 obj" + $newline + "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] >>" + $newline + "endobj" + $newline)
+            ("3 0 obj" + $newline + "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << /ProcSet [/PDF] >> >>" + $newline + "endobj" + $newline)
         )
         $offsets = New-Object System.Collections.Generic.List[int]
         foreach ($objectText in $objects) {
