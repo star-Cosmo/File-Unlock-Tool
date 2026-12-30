@@ -80,6 +80,8 @@ def unlock_pdf(source: Path, password: str) -> Path:
     return target
 
 def legacy_hash(password: str) -> str:
+    # Excel's legacy sheet/workbook protection verifier uses only the first 15 characters.
+    password = password[:15]
     value = 0
     for index, char in enumerate(password, 1):
         shifted = ord(char) << index
@@ -260,7 +262,39 @@ def unlock_excel(source: Path, password: str) -> tuple[Path | None, list[str]]:
             stream.close()
 
 def password_prompt() -> str:
-    value = getpass.getpass('请输入已知密码（输入时不会显示字符）：')
+    prompt = '请输入已知密码（输入时显示 *，密码不会明文显示）：'
+    try:
+        import msvcrt
+    except ImportError:
+        # Non-Windows fallback. The packaged application targets Windows.
+        value = getpass.getpass('请输入已知密码（输入时不会显示字符）：')
+    else:
+        print(prompt, end='', flush=True)
+        chars: list[str] = []
+        while True:
+            char = msvcrt.getwch()
+            if char in ('\\r', '\\n'):
+                print()
+                break
+            if char == '\\003':
+                print()
+                raise KeyboardInterrupt
+            if char in ('\\x00', '\\xe0'):
+                # Consume the scan code for function/navigation keys.
+                msvcrt.getwch()
+                continue
+            if char == '\\b':
+                if chars:
+                    chars.pop()
+                    print('\\b \\b', end='', flush=True)
+                continue
+            if char.isprintable():
+                chars.append(char)
+                print('*', end='', flush=True)
+    if not value if 'value' in locals() else False:
+        raise UnlockError('密码不能为空。')
+    if 'value' not in locals():
+        value = ''.join(chars)
     if not value:
         raise UnlockError('密码不能为空。')
     return value
