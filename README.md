@@ -40,7 +40,7 @@ File Unlock Tool is a local Windows utility. It uses passwords already known to 
 
 1. 打开 GitHub 仓库，选择 **Code → Download ZIP**。
 2. 右键 ZIP，选择“全部解压缩”。不要直接在 ZIP 预览窗口运行。
-3. 进入解压目录，双击 **`Start_File_Unlock.bat`**。
+3. 进入解压目录，直接双击根目录中的 **`File Unlock Tool.lnk`（钥匙图标快捷方式）**，不需要手动寻找脚本。快捷方式使用相对路径，整个文件夹移动位置后仍可启动。若快捷方式因系统安全策略无法打开，可使用 `Start_File_Unlock.bat` 作为备用入口。
 4. 第一次运行时，程序会复制到 `%LOCALAPPDATA%\Programs\File-Unlock-Tool`，并询问是否在桌面创建 **File Unlock Tool** 钥匙图标快捷方式。输入 `Y` 创建，输入 `N` 跳过。
 5. 程序检查 Python 3.11+。如果没有，会询问是否通过 WinGet 安装 Python 3.12。
 6. 程序自动安装 `requirements.txt` 中的 Excel 处理依赖。
@@ -148,7 +148,7 @@ File Unlock Tool is a local Windows utility by **star white**. It creates unlock
 ### Quick Start
 
 1. Download the repository ZIP from **Code → Download ZIP** and extract it completely.
-2. Double-click `Start_File_Unlock.bat`.
+2. Double-click the **`File Unlock Tool.lnk`** key-icon shortcut in the extracted folder. It uses a relative path, so the extracted folder can be moved without editing the shortcut. `Start_File_Unlock.bat` remains available as a fallback.
 3. On first launch, the app installs a per-user copy under `%LOCALAPPDATA%\Programs\File-Unlock-Tool` and asks whether to create a desktop key-icon shortcut.
 4. The launcher checks Python 3.11+. If missing, it can offer to install Python 3.12 through WinGet.
 5. It installs the pinned dependency in `requirements.txt`.
