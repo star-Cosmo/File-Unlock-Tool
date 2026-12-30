@@ -27,7 +27,7 @@ if ($parseErrors.Count -gt 0) {
 }
 
 $scriptText = Get-Content -LiteralPath (Join-Path $root 'unlock_pdf.ps1') -Raw
-foreach ($marker in @('New-DesktopShortcut', 'QPDF.QPDF', 'Read-Host', '_unlocked.pdf', '是否继续解锁另一个 PDF')) {
+foreach ($marker in @('New-DesktopShortcut', 'QPDF.QPDF', 'Read-Host', '_unlocked.pdf', 'Initialize-Application', '@-')) {
     if ($scriptText -notlike "*$marker*") {
         throw "Expected feature marker is missing: $marker"
     }
