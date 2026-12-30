@@ -23,10 +23,15 @@ foreach ($marker in @('New-KeyShortcut','Python.Python.3.12','msoffcrypto-tool',
 $shortcutPath = Join-Path $root 'File Unlock Tool.lnk'
 $shell = New-Object -ComObject WScript.Shell
 $shortcut = $shell.CreateShortcut($shortcutPath)
-$relative = [string]$shortcut.RelativePath
-if ([string]::IsNullOrWhiteSpace($relative) -or
-    $relative -notmatch 'Start_File_Unlock\\.bat$') {
-    throw "Packaged shortcut is missing its relative BAT target: $relative"
+$resolved = $shortcut.Resolve($true)
+if (-not $resolved) {
+    throw 'Windows Shell could not resolve the packaged shortcut.'
 }
-Write-Host "Packaged shortcut relative target: $relative"
+$target = [string]$shortcut.TargetPath
+$expectedTarget = [IO.Path]::GetFullPath((Join-Path $root 'Start_File_Unlock.bat'))
+if ([string]::IsNullOrWhiteSpace($target) -or
+    [IO.Path]::GetFullPath($target) -ine $expectedTarget) {
+    throw "Packaged shortcut resolved to an unexpected target: $target"
+}
+Write-Host "Packaged shortcut resolves to: $target"
 Write-Host 'PowerShell smoke test passed.' -ForegroundColor Green
