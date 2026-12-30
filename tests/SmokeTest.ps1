@@ -13,7 +13,7 @@ $tokens = $null
 $errors = $null
 [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors) | Out-Null
 if ($errors.Count -gt 0) {
-    $errors | ForEach-Object { Write-Error $_.Message }
+    $errors | ForEach-Object { Write-Host ("Parser error at line {0}, column {1}: {2} [token: {3}]" -f $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.Message, $_.Extent.Text) -ForegroundColor Red }
     throw 'PowerShell syntax validation failed.'
 }
 $scriptText = Get-Content -LiteralPath $scriptPath -Raw
