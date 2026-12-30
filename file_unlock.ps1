@@ -116,9 +116,19 @@ function Install-ToolPackage {
         return $false
     }
     Write-Host "正在安装 $DisplayName，请保持网络连接……" -ForegroundColor Cyan
-    & $wingetPath install -e --id $PackageId --accept-package-agreements --accept-source-agreements
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "$DisplayName 安装失败，退出代码：$LASTEXITCODE" -ForegroundColor Red
+    $savedErrorAction = $ErrorActionPreference
+    try {
+        # PowerShell 5.1 may surface native stderr as NativeCommandError.
+        # Keep it non-terminating and rely on the process exit code.
+        $ErrorActionPreference = 'Continue'
+        & $wingetPath install -e --id $PackageId --accept-package-agreements --accept-source-agreements
+        $packageExitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $savedErrorAction
+    }
+    if ($packageExitCode -ne 0) {
+        Write-Host "$DisplayName 安装失败，退出代码：$packageExitCode" -ForegroundColor Red
         return $false
     }
     return $true
@@ -129,8 +139,16 @@ function Find-Python {
         Where-Object { $_.CommandType -eq 'Application' } |
         Select-Object -First 1
     if ($pyCommand) {
-        & $pyCommand.Source -3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3,11) else 1)' *> $null
-        if ($LASTEXITCODE -eq 0) {
+        $savedErrorAction = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            & $pyCommand.Source -3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3,11) else 1)' 2>$null
+            $pythonExitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $savedErrorAction
+        }
+        if ($pythonExitCode -eq 0) {
             $result = [pscustomobject]@{ Exe = $pyCommand.Source; Prefix = @('-3') }
             return $result
         }
@@ -140,8 +158,16 @@ function Find-Python {
         Where-Object { $_.CommandType -eq 'Application' } |
         Select-Object -First 1
     if ($pythonCommand) {
-        & $pythonCommand.Source -c 'import sys; raise SystemExit(0 if sys.version_info >= (3,11) else 1)' *> $null
-        if ($LASTEXITCODE -eq 0) {
+        $savedErrorAction = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            & $pythonCommand.Source -c 'import sys; raise SystemExit(0 if sys.version_info >= (3,11) else 1)' 2>$null
+            $pythonExitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $savedErrorAction
+        }
+        if ($pythonExitCode -eq 0) {
             $result = [pscustomobject]@{ Exe = $pythonCommand.Source; Prefix = @() }
             return $result
         }
@@ -174,15 +200,34 @@ function Ensure-Python {
     $checkArgs = @()
     $checkArgs += $pythonInfo.Prefix
     $checkArgs += @('-c', "import importlib.metadata as m; raise SystemExit(0 if m.version('msoffcrypto-tool') == '6.1.2' else 1)")
-    & $pythonInfo.Exe @checkArgs *> $null
-    if ($LASTEXITCODE -ne 0) {
+    $savedErrorAction = $ErrorActionPreference
+    try {
+        # A missing distribution normally makes importlib.metadata print a
+        # Python traceback to stderr. That is an expected "not installed" result.
+        $ErrorActionPreference = 'Continue'
+        & $pythonInfo.Exe @checkArgs 2>$null
+        $dependencyCheckExitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $savedErrorAction
+    }
+
+    if ($dependencyCheckExitCode -ne 0) {
         Write-Host '正在安装 Excel 处理组件……' -ForegroundColor Cyan
         $installArgs = @()
         $installArgs += $pythonInfo.Prefix
         $installArgs += @('-m', 'pip', 'install', '--disable-pip-version-check', '-r', (Join-Path $script:AppRoot 'requirements.txt'))
-        & $pythonInfo.Exe @installArgs
-        if ($LASTEXITCODE -ne 0) {
-            throw 'Python 依赖安装失败，请检查网络后重新运行。'
+        $savedErrorAction = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            & $pythonInfo.Exe @installArgs
+            $pipExitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $savedErrorAction
+        }
+        if ($pipExitCode -ne 0) {
+            throw "Python 依赖安装失败，pip 退出代码：$pipExitCode。请检查网络后重新运行。"
         }
     }
     return $pythonInfo
