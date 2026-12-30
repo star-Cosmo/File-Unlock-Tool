@@ -4,7 +4,7 @@ chcp 65001 >nul
 title PDF Unlock Tool - star white
 
 rem Author: star white
-rem Keep this launcher and unlock_pdf.ps1 in the same folder.
+rem Keep this launcher, unlock_pdf.ps1, and pdf_unlock_key.ico together.
 
 set "PS_EXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 set "SCRIPT=%~dp0unlock_pdf.ps1"
@@ -16,7 +16,7 @@ if not exist "%PS_EXE%" (
 
 if not exist "%SCRIPT%" (
     echo [ERROR] Cannot find unlock_pdf.ps1.
-    echo Please extract all project files into the same folder.
+    echo Please extract the complete ZIP package before running this file.
     goto END
 )
 
