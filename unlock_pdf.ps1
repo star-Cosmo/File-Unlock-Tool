@@ -186,8 +186,10 @@ function Install-Qpdf {
     }
 
     Write-Host '正在通过 WinGet 安装 qpdf。安装器可能需要联网或显示确认窗口……' -ForegroundColor Cyan
-    & $winget.Source install --exact --id QPDF.QPDF --accept-package-agreements --accept-source-agreements
+    $installOutput = & $winget.Source install --exact --id QPDF.QPDF --accept-package-agreements --accept-source-agreements 2>&1
     $code = $LASTEXITCODE
+    $installOutput | ForEach-Object { Write-Host $_ }
+    $installOutput = $null
     if ($code -ne 0) {
         Write-Host ("WinGet 安装失败，退出代码：{0}" -f $code) -ForegroundColor Yellow
         return $null
