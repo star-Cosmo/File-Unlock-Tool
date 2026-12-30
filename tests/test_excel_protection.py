@@ -27,6 +27,21 @@ class ExcelTests(unittest.TestCase):
     def test_legacy_hash_reference(self):
         self.assertEqual(legacy_hash('password'), '83AF')
 
+    def test_legacy_hash_uses_first_15_characters(self):
+        self.assertEqual(legacy_hash('123456789012345A'), legacy_hash('123456789012345B'))
+
+    def test_workbook_protection_with_password_longer_than_15_characters(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'long-password.xlsx'
+            first_15 = '123456789012345'
+            h = legacy_hash(first_15)
+            wb = f'<workbook xmlns="{NS}"><workbookProtection lockStructure="1" workbookPassword="{h}"/><sheets/></workbook>'
+            sh = f'<worksheet xmlns="{NS}"><sheetData/></worksheet>'
+            make_book(p, wb, sh)
+            out, labels = unlock_excel(p, first_15 + '-suffix')
+            self.assertIsNotNone(out)
+            self.assertIn('工作簿结构/窗口保护', labels)
+
     def test_salted_hash_sha512(self):
         salt = b'excel-salt'
         expected = modern('Secret123', salt)
